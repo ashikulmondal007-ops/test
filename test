@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lighting Ledger App</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: #eef2f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    
+    .light-theme { --bg-color: #ffffff; --text-color: #222; --border-color: #ccc; --card-bg: #f8f9fa; --input-bg: #ffffff; }
+    .dark-theme { --bg-color: #1e1e1e; --text-color: #fff; --border-color: #444; --card-bg: #2d2d2d; --input-bg: #333333; }
+
+    .phone-screen {
+      width: 360px; height: 680px; background: var(--bg-color); color: var(--text-color);
+      border: 2px solid var(--border-color); border-radius: 24px; display: flex; flex-direction: column;
+      justify-content: space-between; box-shadow: 0 8px 24px rgba(0,0,0,0.15); overflow: hidden; position: relative;
+    }
+
+    .auth-container { padding: 40px 20px; display: flex; flex-direction: column; gap: 15px; }
+    .auth-container input { padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--input-bg); color: var(--text-color); }
+    .auth-container button { padding: 12px; background: #007bff; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+    .header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); background: var(--card-bg); }
+    
+    .avatar { width: 35px; height: 35px; background: #888; color: #fff; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; cursor: pointer; overflow: hidden; position: relative; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .drawer-overlay { position: absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:none; z-index:10; }
+    .side-drawer { position: absolute; top:0; left:-75%; width:75%; height:100%; background:var(--bg-color); border-right:1px solid var(--border-color); transition: left 0.3s; z-index:20; padding:20px; display:flex; flex-direction:column; justify-content:space-between; }
+    .side-drawer.open { left:0; }
+    .menu-item { margin-top:15px; cursor:pointer; font-weight:500; }
+
+    .content { padding: 15px; flex: 1; overflow-y: auto; }
+    .btn-new { width: 100%; padding: 15px; background: var(--card-bg); color: var(--text-color); border: 2px dashed var(--border-color); border-radius: 12px; font-size: 18px; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
+    .recent-card { display: flex; align-items: center; justify-content: space-between; padding: 12px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; cursor: pointer; margin-bottom: 10px; }
+
+    .phonepe-card { background: var(--card-bg); border-bottom: 1px solid var(--border-color); padding: 12px 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-radius: 8px; }
+    .phonepe-icon { width: 40px; height: 40px; background: #e0e7ff; color: #4338ca; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 18px; font-weight: bold; }
+    .phonepe-details { flex: 1; margin-left: 10px; }
+    .phonepe-title { font-weight: bold; font-size: 14px; color: var(--text-color); }
+    .phonepe-sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
+    .phonepe-amount { text-align: right; font-weight: bold; font-size: 15px; color: #16a34a; }
+    .phonepe-status { font-size: 10px; color: #16a34a; font-weight: 600; text-transform: uppercase; margin-top: 2px; }
+
+    .search-box { width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: 20px; background: var(--input-bg); color: var(--text-color); margin-bottom: 12px; outline: none; }
+
+    .profile-header { padding: 30px 15px 15px 15px; text-align: center; border-bottom: 1px dashed var(--border-color); position: relative; }
+    .profile-avatar-large { 
+      width: 85px; height: 85px; background: #007bff; color: #fff; border-radius: 50%; 
+      font-size: 36px; display: flex; justify-content: center; align-items: center; 
+      margin: 0 auto 10px auto; cursor: pointer; position: relative; overflow: hidden;
+      border: 3px solid #ffffff; box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+    .profile-avatar-large img { width: 100%; height: 100%; object-fit: cover; }
+
+    .btn-plus-top { position: absolute; top: 15px; right: 20px; font-size: 28px; background: none; border: none; cursor: pointer; color: var(--text-color); font-weight: bold; }
+
+    .saved-bill-card {
+      background: var(--card-bg); border: 2px solid #22c55e; border-radius: 12px; padding: 12px 14px;
+      margin-bottom: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 3px 8px rgba(34, 197, 94, 0.15); transition: transform 0.1s ease;
+    }
+    .saved-bill-card:active { transform: scale(0.98); }
+    .bill-info { text-align: left; }
+    .bill-info strong { font-size: 13px; color: var(--text-color); }
+    .bill-info small { color: #888; font-size: 11px; display: block; margin-top: 2px; }
+    .bill-amount { color: #22c55e; font-weight: bold; font-size: 16px; }
+
+    .calc-screen { padding: 10px; overflow-y: auto; flex: 1; }
+    .date-header { display: flex; justify-content: space-between; align-items: center; background: var(--card-bg); padding: 8px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px; font-size: 12px; font-weight: 600; }
+    .date-header input { border: 1px solid var(--border-color); padding: 2px 4px; border-radius: 4px; background: var(--input-bg); color: var(--text-color); }
+
+    .select-zone { text-align: center; margin-bottom: 12px; }
+    .main-select { width: 100%; padding: 8px; font-size: 14px; font-weight: bold; border: 2px solid #2563eb; border-radius: 8px; background: #eff6ff; color: #1e40af; outline: none; cursor: pointer; }
+
+    .row-card { display: flex; align-items: center; gap: 4px; background: var(--card-bg); border: 1px solid var(--border-color); padding: 6px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; }
+    .p-label { font-weight: bold; }
+    .qty-input { width: 55px; padding: 4px; border: 1px solid var(--border-color); border-radius: 4px; text-align: center; background: var(--input-bg); color: var(--text-color); font-weight: bold; }
+    .auto-box { background: #e2e8f0; padding: 4px 6px; border-radius: 4px; font-weight: bold; min-width: 35px; text-align: center; color: #0f172a; }
+    .total-box { background: #dcfce7; color: #166534; padding: 4px 6px; border-radius: 4px; font-weight: bold; flex-grow: 1; text-align: right; }
+    
+    .more-menu { position: relative; }
+    .more-btn { background: var(--input-bg); border: 1px solid var(--border-color); padding: 4px 6px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; color: var(--text-color); }
+    .dropdown-content { display: none; position: absolute; right: 0; top: 100%; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); z-index: 10; width: 80px; }
+    .dropdown-content button { width: 100%; padding: 6px; border: none; background: none; text-align: left; cursor: pointer; font-size: 12px; color: var(--text-color); }
+    .dropdown-content button.del-btn { color: #dc2626; }
+    .show { display: block; }
+
+    .summary-section { border-top: 2px dashed var(--border-color); padding-top: 10px; margin-top: 10px; }
+    .sum-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+    
+    .toggle-divider { display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; margin: 10px 0; color: #3b82f6; font-size: 12px; font-weight: bold; }
+    .toggle-divider::before, .toggle-divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border-color); }
+
+    .deduction-card { background: var(--card-bg); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; margin-bottom: 10px; transition: all 0.3s ease; }
+    .deduction-card input, .deduction-card select { padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 4px; background: var(--input-bg); color: var(--text-color); font-weight: bold; }
+    
+    .final-box { background: #1e293b; color: #ffffff; padding: 10px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: bold; }
+    .final-amount { color: #4ade80; font-size: 18px; }
+
+    .btn-save { width: 100%; padding: 12px; background: #16a34a; color: #fff; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; margin-top: 12px; cursor: pointer; }
+    .btn-share { width: 100%; padding: 12px; background: #25D366; color: #fff; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; margin-top: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+    .custom-item-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .btn-del-cat { background: #ef4444; color: #fff; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+
+    .nav-bar { display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid var(--border-color); background: var(--card-bg); }
+    .nav-item { padding: 6px 16px; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="light-theme">
+
+  <input type="file" id="userPhotoInput" accept="image/*" class="hidden" onchange="uploadMainUserPhoto(event)">
+
+  <div class="phone-screen">
+    
+    <!-- Side Drawer -->
+    <div class="drawer-overlay" id="overlay" onclick="closeDrawer()"></div>
+    <div class="side-drawer" id="drawer">
+      <div>
+        <div style="display:flex; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border-color);">
+          <div class="avatar" id="drawer-avatar" onclick="triggerMainUserPhotoUpload()" title="Change Profile Photo">👤</div>
+          <span id="drawer-user" style="font-weight:bold;">User Name</span>
+        </div>
+        <div class="menu-item" onclick="showScreen('home-screen'); closeDrawer();">Home</div>
+        <div class="menu-item" onclick="toggleTheme()">Theme <span id="theme-btn">🌙</span></div>
+        <div class="menu-item" onclick="showScreen('custom-screen'); closeDrawer();">Customization ⚙️</div>
+        <div class="menu-item" onclick="exportDataJSON()">Backup Data (JSON) 📦</div>
+        <div class="menu-item" onclick="document.getElementById('importFileInput').click()">Restore Data (JSON) 📂</div>
+        <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importDataJSON(event)">
+      </div>
+      <div class="menu-item" style="color:red;" onclick="logout()">Log out</div>
+    </div>
+
+    <!-- 1. Register Screen -->
+    <div id="register-screen" class="auth-container hidden">
+      <h2 style="text-align:center;">Register</h2>
+      <input type="text" id="reg-name" placeholder="User Name">
+      <input type="tel" id="reg-phone" placeholder="Phone Number">
+      <input type="password" id="reg-pass" placeholder="Password">
+      <button onclick="registerUser()">Submit</button>
+      <p style="text-align:center; font-size:12px; cursor:pointer;" onclick="showScreen('login-screen')">Already have an account? Login</p>
+    </div>
+
+    <!-- 2. Login Screen -->
+    <div id="login-screen" class="auth-container hidden">
+      <h2 style="text-align:center;">Login</h2>
+      <input type="tel" id="login-phone" placeholder="Phone Number">
+      <input type="password" id="login-pass" placeholder="Password">
+      <button onclick="loginUser()">Login</button>
+      <p style="text-align:center; font-size:12px; cursor:pointer;" onclick="showScreen('register-screen')">Create new account</p>
+    </div>
+
+    <!-- 3. Home Screen -->
+    <div id="home-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="avatar" id="home-avatar" onclick="triggerMainUserPhotoUpload()" title="Change Profile Photo">👤</div>
+          <span id="display-name" style="font-weight:bold;" onclick="openDrawer()">User</span>
+        </div>
+      </div>
+      <div class="content">
+        <button class="btn-new" onclick="addNewPerson()">New +</button>
+        <h4 style="margin-bottom:8px;">Recent Tab</h4>
+        <div id="recent-list"></div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+    <!-- 4. Search Screen -->
+    <div id="search-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="header">
+        <span style="font-weight:bold;">Search Customer</span>
+      </div>
+      <div class="content">
+        <input type="text" id="search-input" class="search-box" placeholder="Type name to search..." oninput="filterSearchResults()">
+        <div id="search-results-list"></div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+    <!-- 5. History Screen -->
+    <div id="history-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="header">
+        <span style="font-weight:bold;">Transaction History</span>
+      </div>
+      <div class="content" id="history-list"></div>
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+    <!-- 6. Customization Screen -->
+    <div id="custom-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="header">
+        <span style="font-weight:bold;">Custom Categories ⚙️</span>
+      </div>
+      <div class="content">
+        <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:15px; background:var(--card-bg); padding:10px; border-radius:8px; border:1px solid var(--border-color);">
+          <input type="text" id="cust-name" class="search-box" style="margin:0;" placeholder="Category Name (e.g. Special Light)">
+          <input type="number" id="cust-rate" class="search-box" style="margin:0;" placeholder="Multiplier Rate (e.g. 15)">
+          <button onclick="addCustomCategory()" style="padding:10px; background:#2563eb; color:#fff; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">Add Category ➕</button>
+        </div>
+        <h4 style="margin-bottom:8px;">Custom Items List</h4>
+        <div id="custom-items-list"></div>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+    <!-- 7. User Profile Page -->
+    <div id="user-profile-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="profile-header">
+        <button class="btn-plus-top" onclick="openPersonCalc()">+</button>
+        <div class="profile-avatar-large" onclick="triggerPhotoUpload()">
+          <img id="profile-img-element" src="" style="display:none;" />
+          <span id="profile-icon-element">👤</span>
+        </div>
+        <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="uploadPhoto(event)">
+        <h3 id="profile-user-name">User Name</h3>
+      </div>
+      <div class="content" id="profile-bill-history"></div>
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+    <!-- 8. Calculation Screen -->
+    <div id="calc-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div class="avatar" id="calc-avatar" onclick="showScreen('user-profile-screen')">👤</div>
+          <span id="calc-user-name" style="font-weight:bold;">Name</span>
+        </div>
+      </div>
+
+      <div class="calc-screen" id="billTarget">
+        <div class="date-header">
+          <span>Date Range:</span>
+          <div>
+            <input type="date" id="startDate" onchange="saveDateState()"> to 
+            <input type="date" id="endDate" onchange="saveDateState()">
+          </div>
+        </div>
+
+        <div class="select-zone" id="selectZone">
+          <select class="main-select" id="itemSelector" onchange="addNewBoxFromSelect(this)">
+            <option value="" disabled selected>Select Category to Add Box ➕</option>
+            <option value="13">Normal (× 13)</option>
+            <option value="8">Light (× 8)</option>
+            <option value="24">Gola + Body (× 24)</option>
+            <option value="10">Kunti (× 10)</option>
+          </select>
+        </div>
+
+        <div id="rowContainer"></div>
+
+        <div class="summary-section">
+          <div class="sum-row">
+            <span>Total:</span>
+            <span id="grossTotal" style="font-size: 16px;">₹ 0</span>
+          </div>
+
+          <div class="toggle-divider" id="toggleBtn" onclick="toggleDeductionBox()">
+            <span id="arrowIcon">🔽</span>
+          </div>
+
+          <div class="deduction-card hidden" id="deductionBox">
+            <div class="sum-row" style="margin-bottom: 8px;">
+              <span>Deduction Date:</span>
+              <input type="date" id="deductDate" onchange="saveDateState()">
+            </div>
+            
+            <div class="sum-row" style="margin-bottom: 8px;" id="typeRow">
+              <span>Type:</span>
+              <select id="adjustType" onchange="handleTypeChange()">
+                <option value="minus">Minus (-)</option>
+                <option value="plus">Plus (+)</option>
+              </select>
+            </div>
+
+            <div class="sum-row" style="margin-bottom: 0;">
+              <span id="adjustLabel">Minus -</span>
+              <input type="number" id="deductAmount" value="0" placeholder="0" oninput="calculateAll()">
+            </div>
+          </div>
+
+          <div class="final-box">
+            <span>Final Amount:</span>
+            <span class="final-amount" id="finalAmount">₹ 0</span>
+          </div>
+
+          <button class="btn-save" id="saveBtn" onclick="generateBillImage()">Save & Generate Bill 💾</button>
+        </div>
+      </div>
+
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+    <!-- 9. Generated Bill Preview Page -->
+    <div id="bill-view-screen" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+      <div class="header">
+        <span style="font-weight:bold;">Bill View</span>
+        <button onclick="showScreen('user-profile-screen')" style="background:none; border:none; color:#3b82f6; cursor:pointer; font-weight:bold;">❮ Back</button>
+      </div>
+      <div class="content" style="text-align:center;">
+        <div id="imageContainer" style="margin-bottom:15px; border:1px solid var(--border-color); border-radius:8px; overflow:hidden;"></div>
+        <button class="btn-share" onclick="shareToWhatsApp()">Share on WhatsApp 🟢</button>
+        <button class="btn-save" style="background:#0284c7; margin-top:8px;" onclick="downloadBillImage()">Download Image 📥</button>
+      </div>
+      <div class="nav-bar">
+        <div class="nav-item" onclick="showScreen('home-screen')">🏠</div>
+        <div class="nav-item" onclick="showScreen('search-screen')">🔍</div>
+        <div class="nav-item" onclick="showHistoryScreen()">H↺</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let currentPersonIndex = null;
+    let peopleData = JSON.parse(localStorage.getItem('peopleData')) || [];
+    let customCategories = JSON.parse(localStorage.getItem('customCategories')) || [];
+    let currentImageBlob = null;
+    let currentImageDataUrl = '';
+
+    window.onload = function() {
+      const isLoggedIn = localStorage.getItem('isLoggedIn');
+      const currentUser = JSON.parse(localStorage.getItem('userData'));
+
+      if (isLoggedIn === 'true' && currentUser) {
+        document.getElementById('display-name').innerText = currentUser.name;
+        document.getElementById('drawer-user').innerText = currentUser.name;
+        updateMainUserAvatar(currentUser.photo);
+        renderRecentList();
+        renderDropdownOptions();
+        renderCustomCategoriesList();
+        showScreen('home-screen');
+      } else if (currentUser) {
+        showScreen('login-screen');
+      } else {
+        showScreen('register-screen');
+      }
+    };
+
+    function showScreen(id) {
+      ['register-screen', 'login-screen', 'home-screen', 'search-screen', 'history-screen', 'custom-screen', 'user-profile-screen', 'calc-screen', 'bill-view-screen'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'search-screen') filterSearchResults();
+      if (id === 'calc-screen') renderDropdownOptions();
+      if (id === 'custom-screen') renderCustomCategoriesList();
+    }
+
+    /* Custom Categories Logic */
+    function addCustomCategory() {
+      const name = document.getElementById('cust-name').value.trim();
+      const rate = parseFloat(document.getElementById('cust-rate').value);
+
+      if (!name || isNaN(rate)) return alert("Please enter valid name and rate!");
+
+      customCategories.push({ name, rate });
+      localStorage.setItem('customCategories', JSON.stringify(customCategories));
+
+      document.getElementById('cust-name').value = '';
+      document.getElementById('cust-rate').value = '';
+
+      renderCustomCategoriesList();
+      renderDropdownOptions();
+    }
+
+    function deleteCustomCategory(index) {
+      customCategories.splice(index, 1);
+      localStorage.setItem('customCategories', JSON.stringify(customCategories));
+      renderCustomCategoriesList();
+      renderDropdownOptions();
+    }
+
+    function renderCustomCategoriesList() {
+      const list = document.getElementById('custom-items-list');
+      list.innerHTML = '';
+
+      if (customCategories.length === 0) {
+        list.innerHTML = `<div style="text-align:center; padding:15px; color:#888;">No custom categories added yet.</div>`;
+        return;
+      }
+
+      customCategories.forEach((cat, index) => {
+        list.innerHTML += `
+          <div class="custom-item-card">
+            <div>
+              <strong>${cat.name}</strong>
+              <small style="display:block; color:#6b7280;">Multiplier: × ${cat.rate}</small>
+            </div>
+            <button class="btn-del-cat" onclick="deleteCustomCategory(${index})">Delete</button>
+          </div>`;
+      });
+    }
+
+    function renderDropdownOptions() {
+      const selector = document.getElementById('itemSelector');
+      selector.innerHTML = `
+        <option value="" disabled selected>Select Category to Add Box ➕</option>
+        <option value="13">Normal (× 13)</option>
+        <option value="8">Light (× 8)</option>
+        <option value="24">Gola + Body (× 24)</option>
+        <option value="10">Kunti (× 10)</option>
+      `;
+
+      customCategories.forEach(cat => {
+        selector.innerHTML += `<option value="${cat.rate}">${cat.name} (× ${cat.rate})</option>`;
+      });
+    }
+
+    function triggerMainUserPhotoUpload() {
+      document.getElementById('userPhotoInput').click();
+    }
+
+    function uploadMainUserPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const photoUrl = e.target.result;
+        let currentUser = JSON.parse(localStorage.getItem('userData')) || {};
+        currentUser.photo = photoUrl;
+        localStorage.setItem('userData', JSON.stringify(currentUser));
+        updateMainUserAvatar(photoUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateMainUserAvatar(photoUrl) {
+      const homeAvatar = document.getElementById('home-avatar');
+      const drawerAvatar = document.getElementById('drawer-avatar');
+
+      if (photoUrl) {
+        homeAvatar.innerHTML = `<img src="${photoUrl}">`;
+        drawerAvatar.innerHTML = `<img src="${photoUrl}">`;
+      } else {
+        homeAvatar.innerHTML = '👤';
+        drawerAvatar.innerHTML = '👤';
+      }
+    }
+
+    function registerUser() {
+      const name = document.getElementById('reg-name').value;
+      const phone = document.getElementById('reg-phone').value;
+      const pass = document.getElementById('reg-pass').value;
+      if (!name || !phone || !pass) return alert("Please fill in all fields!");
+      
+      const userData = { name, phone, pass, photo: null };
+      localStorage.setItem('userData', JSON.stringify(userData));
+      localStorage.setItem('isLoggedIn', 'true');
+      
+      document.getElementById('display-name').innerText = name;
+      document.getElementById('drawer-user').innerText = name;
+      updateMainUserAvatar(null);
+      renderRecentList();
+      showScreen('home-screen');
+    }
+
+    function loginUser() {
+      const phone = document.getElementById('login-phone').value;
+      const pass = document.getElementById('login-pass').value;
+      const saved = JSON.parse(localStorage.getItem('userData'));
+      if (saved && saved.phone === phone && saved.pass === pass) {
+        localStorage.setItem('isLoggedIn', 'true');
+        document.getElementById('display-name').innerText = saved.name;
+        document.getElementById('drawer-user').innerText = saved.name;
+        updateMainUserAvatar(saved.photo);
+        renderRecentList();
+        showScreen('home-screen');
+      } else { 
+        alert("Invalid phone number or password!"); 
+      }
+    }
+
+    function logout() { 
+      localStorage.setItem('isLoggedIn', 'false');
+      closeDrawer(); 
+      showScreen('login-screen'); 
+    }
+
+    function addNewPerson() {
+      const name = prompt("Enter user name:");
+      if (!name) return;
+      const todayDate = new Date().toLocaleDateString();
+      const todayISO = new Date().toISOString().split('T')[0];
+      const prevDate = new Date();
+      prevDate.setDate(prevDate.getDate() - 12);
+      
+      const newPerson = { 
+        name: name, 
+        photo: null,
+        date: todayDate,
+        startDate: prevDate.toISOString().split('T')[0],
+        endDate: todayISO,
+        deductDate: todayISO,
+        adjustType: 'minus',
+        rows: [], 
+        deductAmount: 0,
+        savedBills: []
+      };
+      peopleData.push(newPerson);
+      savePeopleData();
+      renderRecentList();
+    }
+
+    function renderRecentList() {
+      const list = document.getElementById('recent-list');
+      list.innerHTML = '';
+      const defaultDate = new Date().toLocaleDateString();
+
+      peopleData.forEach((person, index) => {
+        const avatarHTML = person.photo ? `<img src="${person.photo}">` : '👤';
+        const displayDate = person.date ? person.date : defaultDate;
+        list.innerHTML += `
+          <div class="recent-card" onclick="openUserProfile(${index})">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="avatar">${avatarHTML}</div>
+              <div>
+                <strong>${person.name}</strong><br>
+                <small style="color:#777;">Last opened: ${displayDate}</small>
+              </div>
+            </div>
+            <span>➔</span>
+          </div>`;
+      });
+    }
+
+    function filterSearchResults() {
+      const query = document.getElementById('search-input').value.toLowerCase();
+      const list = document.getElementById('search-results-list');
+      list.innerHTML = '';
+      
+      const defaultDate = new Date().toLocaleDateString();
+      let found = false;
+
+      peopleData.forEach((person, index) => {
+        if (person.name.toLowerCase().includes(query)) {
+          found = true;
+          const avatarHTML = person.photo ? `<img src="${person.photo}">` : '👤';
+          const displayDate = person.date ? person.date : defaultDate;
+          list.innerHTML += `
+            <div class="recent-card" onclick="openUserProfile(${index})">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="avatar">${avatarHTML}</div>
+                <div>
+                  <strong>${person.name}</strong><br>
+                  <small style="color:#777;">Last opened: ${displayDate}</small>
+                </div>
+              </div>
+              <span>➔</span>
+            </div>`;
+        }
+      });
+
+      if (!found) {
+        list.innerHTML = `<div style="text-align:center; padding:20px; color:#888;">No matching profiles found</div>`;
+      }
+    }
+
+    function showHistoryScreen() {
+      showScreen('history-screen');
+      const list = document.getElementById('history-list');
+      list.innerHTML = '';
+
+      let allBills = [];
+
+      peopleData.forEach((person, pIdx) => {
+        if (person.savedBills && person.savedBills.length > 0) {
+          person.savedBills.forEach((bill, bIdx) => {
+            allBills.push({
+              name: person.name,
+              photo: person.photo,
+              finalAmount: bill.finalAmount,
+              createdDate: bill.createdDate,
+              personIndex: pIdx,
+              billIndex: bIdx
+            });
+          });
+        }
+      });
+
+      if (allBills.length === 0) {
+        list.innerHTML = `<div style="text-align:center; padding:40px; color:#888;">No completed transaction history yet.</div>`;
+        return;
+      }
+
+      allBills.reverse();
+
+      allBills.forEach(item => {
+        const initials = item.name.slice(0, 2).toUpperCase();
+        list.innerHTML += `
+          <div class="phonepe-card" onclick="openHistoryBill(${item.personIndex}, ${item.billIndex})">
+            <div style="display:flex; align-items:center;">
+              <div class="phonepe-icon">${initials}</div>
+              <div class="phonepe-details">
+                <div class="phonepe-title">${item.name}</div>
+                <div class="phonepe-sub">${item.createdDate}</div>
+              </div>
+            </div>
+            <div>
+              <div class="phonepe-amount">₹ ${item.finalAmount}</div>
+              <div class="phonepe-status">✔ Generated</div>
+            </div>
+          </div>`;
+      });
+    }
+
+    function openHistoryBill(pIndex, bIndex) {
+      currentPersonIndex = pIndex;
+      viewSavedBill(bIndex);
+    }
+
+    function openUserProfile(index) {
+      currentPersonIndex = index;
+      const person = peopleData[index];
+
+      person.date = new Date().toLocaleDateString();
+      savePeopleData();
+
+      document.getElementById('profile-user-name').innerText = person.name;
+      
+      updateAvatarDisplay(person.photo);
+      renderProfileBillHistory();
+      showScreen('user-profile-screen');
+    }
+
+    function triggerPhotoUpload() {
+      document.getElementById('photoInput').click();
+    }
+
+    function uploadPhoto(event) {
+      const file = event.target.files[0];
+      if (!file || currentPersonIndex === null) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const photoUrl = e.target.result;
+        peopleData[currentPersonIndex].photo = photoUrl;
+        savePeopleData();
+        updateAvatarDisplay(photoUrl);
+        renderRecentList();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateAvatarDisplay(photoUrl) {
+      const imgEl = document.getElementById('profile-img-element');
+      const iconEl = document.getElementById('profile-icon-element');
+      const calcAvatar = document.getElementById('calc-avatar');
+
+      if (photoUrl) {
+        imgEl.src = photoUrl;
+        imgEl.style.display = 'block';
+        iconEl.style.display = 'none';
+        calcAvatar.innerHTML = `<img src="${photoUrl}">`;
+      } else {
+        imgEl.style.display = 'none';
+        iconEl.style.display = 'block';
+        calcAvatar.innerHTML = '👤';
+      }
+    }
+
+    function renderProfileBillHistory() {
+      const historyContainer = document.getElementById('profile-bill-history');
+      const person = peopleData[currentPersonIndex];
+
+      if (!person.savedBills || person.savedBills.length === 0) {
+        historyContainer.innerHTML = `
+          <div style="text-align:center; padding-top:40px; color:#888;">
+            <p>Click the <strong>+</strong> icon above to add a new bill calculation.</p>
+          </div>`;
+        return;
+      }
+
+      historyContainer.innerHTML = '';
+      person.savedBills.forEach((bill, bIndex) => {
+        historyContainer.innerHTML += `
+          <div class="saved-bill-card" onclick="viewSavedBill(${bIndex})">
+            <div class="bill-info">
+              <strong>Bill: ${bill.startDate} to ${bill.endDate}</strong>
+              <small>Saved on: ${bill.createdDate}</small>
+            </div>
+            <div class="bill-amount">₹ ${bill.finalAmount}</div>
+          </div>`;
+      });
+    }
+
+    function openPersonCalc() {
+      if (currentPersonIndex === null) return;
+      const person = peopleData[currentPersonIndex];
+      document.getElementById('calc-user-name').innerText = person.name;
+      
+      document.getElementById('startDate').value = person.startDate || '';
+      document.getElementById('endDate').value = person.endDate || '';
+      document.getElementById('deductDate').value = person.deductDate || '';
+      document.getElementById('deductAmount').value = person.deductAmount || 0;
+      
+      const type = person.adjustType || 'minus';
+      document.getElementById('adjustType').value = type;
+      handleTypeChange(false);
+
+      renderCalcRows();
+      showScreen('calc-screen');
+    }
+
+    function toggleDeductionBox() {
+      const box = document.getElementById('deductionBox');
+      const arrow = document.getElementById('arrowIcon');
+      if (box.classList.contains('hidden')) {
+        box.classList.remove('hidden');
+        arrow.innerText = '🔼';
+      } else {
+        box.classList.add('hidden');
+        arrow.innerText = '🔽';
+      }
+    }
+
+    function handleTypeChange(shouldCalc = true) {
+      const type = document.getElementById('adjustType').value;
+      const label = document.getElementById('adjustLabel');
+      
+      if (type === 'plus') {
+        label.innerText = 'Plus +';
+      } else {
+        label.innerText = 'Minus -';
+      }
+
+      if (currentPersonIndex !== null) {
+        peopleData[currentPersonIndex].adjustType = type;
+        savePeopleData();
+      }
+
+      if (shouldCalc) calculateAll();
+    }
+
+    function addNewBoxFromSelect(selectEl) {
+      const rate = selectEl.value;
+      if (!rate || currentPersonIndex === null) return;
+
+      peopleData[currentPersonIndex].rows.push({ qty: 0, rate: parseFloat(rate), total: 0 });
+      savePeopleData();
+      renderCalcRows();
+      selectEl.selectedIndex = 0;
+    }
+
+    function renderCalcRows() {
+      const container = document.getElementById('rowContainer');
+      container.innerHTML = '';
+      const person = peopleData[currentPersonIndex];
+
+      person.rows.forEach((row, i) => {
+        const rowId = `row-${i}`;
+        container.innerHTML += `
+          <div class="row-card" id="${rowId}">
+            <span class="p-label">P.</span>
+            <input type="number" class="qty-input" value="${row.qty || ''}" placeholder="0" oninput="updateRowQty(${i}, this.value)">
+            <span>×</span>
+            <div class="auto-box">${row.rate}</div>
+            <span>:</span>
+            <div class="total-box">₹ <span class="row-total">${row.total}</span></div>
+            <div class="more-menu">
+              <button class="more-btn" onclick="toggleDropdown('${rowId}')">More</button>
+              <div class="dropdown-content" id="drop-${rowId}">
+                <button onclick="editRow('${rowId}')">✏️ Edit</button>
+                <button class="del-btn" onclick="deleteRow(${i})">🗑️ Delete</button>
+              </div>
+            </div>
+          </div>`;
+      });
+      calculateAll();
+    }
+
+    function updateRowQty(index, qtyVal) {
+      const row = peopleData[currentPersonIndex].rows[index];
+      row.qty = parseFloat(qtyVal) || 0;
+      row.total = row.qty * row.rate;
+      savePeopleData();
+      
+      document.querySelectorAll('.row-total')[index].innerText = row.total;
+      calculateAll();
+    }
+
+    function deleteRow(index) {
+      peopleData[currentPersonIndex].rows.splice(index, 1);
+      savePeopleData();
+      renderCalcRows();
+    }
+
+    function calculateAll() {
+      if (currentPersonIndex === null) return;
+      
+      let gross = 0;
+      peopleData[currentPersonIndex].rows.forEach(r => gross += (r.total || 0));
+
+      const adjAmount = parseFloat(document.getElementById('deductAmount').value) || 0;
+      const type = document.getElementById('adjustType').value;
+
+      peopleData[currentPersonIndex].deductAmount = adjAmount;
+      peopleData[currentPersonIndex].adjustType = type;
+      savePeopleData();
+
+      let finalAmt = gross;
+      if (type === 'plus') {
+        finalAmt = gross + adjAmount;
+      } else {
+        finalAmt = gross - adjAmount;
+      }
+
+      document.getElementById('grossTotal').innerText = '₹ ' + gross;
+      document.getElementById('finalAmount').innerText = '₹ ' + finalAmt;
+    }
+
+    function saveDateState() {
+      if (currentPersonIndex === null) return;
+      peopleData[currentPersonIndex].startDate = document.getElementById('startDate').value;
+      peopleData[currentPersonIndex].endDate = document.getElementById('endDate').value;
+      peopleData[currentPersonIndex].deductDate = document.getElementById('deductDate').value;
+      savePeopleData();
+    }
+
+    function toggleDropdown(rowId) {
+      document.querySelectorAll('.dropdown-content').forEach(el => el.classList.remove('show'));
+      document.getElementById(`drop-${rowId}`).classList.toggle('show');
+    }
+
+    function editRow(rowId) {
+      const row = document.getElementById(rowId);
+      const qtyInput = row.querySelector('.qty-input');
+      qtyInput.focus();
+      qtyInput.select();
+      toggleDropdown(rowId);
+    }
+
+    function generateBillImage() {
+      document.getElementById('selectZone').style.display = 'none';
+      document.getElementById('saveBtn').style.display = 'none';
+      document.getElementById('toggleBtn').style.display = 'none';
+      document.getElementById('typeRow').style.display = 'none';
+      document.querySelectorAll('.more-menu').forEach(el => el.style.display = 'none');
+
+      const target = document.getElementById('calc-screen');
+
+      html2canvas(target, { scale: 2 }).then(canvas => {
+        document.getElementById('selectZone').style.display = 'block';
+        document.getElementById('saveBtn').style.display = 'block';
+        document.getElementById('toggleBtn').style.display = 'flex';
+        document.getElementById('typeRow').style.display = 'flex';
+        document.querySelectorAll('.more-menu').forEach(el => el.style.display = 'block');
+
+        currentImageDataUrl = canvas.toDataURL('image/png');
+        
+        const person = peopleData[currentPersonIndex];
+        if (!person.savedBills) person.savedBills = [];
+
+        const finalVal = document.getElementById('finalAmount').innerText.replace('₹ ', '');
+
+        const newBillLog = {
+          imageData: currentImageDataUrl,
+          startDate: person.startDate || 'N/A',
+          endDate: person.endDate || 'N/A',
+          finalAmount: finalVal,
+          createdDate: new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+        };
+
+        person.savedBills.push(newBillLog);
+        savePeopleData();
+
+        const container = document.getElementById('imageContainer');
+        container.innerHTML = `<img src="${currentImageDataUrl}" style="width:100%; height:auto; display:block;" />`;
+
+        canvas.toBlob(blob => { 
+          currentImageBlob = blob; 
+          renderProfileBillHistory();
+        });
+
+        showScreen('bill-view-screen');
+      });
+    }
+
+    function viewSavedBill(bIndex) {
+      const person = peopleData[currentPersonIndex];
+      const bill = person.savedBills[bIndex];
+      
+      currentImageDataUrl = bill.imageData;
+      const container = document.getElementById('imageContainer');
+      container.innerHTML = `<img src="${currentImageDataUrl}" style="width:100%; height:auto; display:block;" />`;
+
+      fetch(currentImageDataUrl)
+        .then(res => res.blob())
+        .then(blob => { currentImageBlob = blob; });
+
+      showScreen('bill-view-screen');
+    }
+
+    function downloadBillImage() {
+      const link = document.createElement('a');
+      link.download = `Bill_${peopleData[currentPersonIndex].name}.png`;
+      link.href = currentImageDataUrl;
+      link.click();
+    }
+
+    async function shareToWhatsApp() {
+      const name = peopleData[currentPersonIndex].name;
+      const finalVal = document.getElementById('finalAmount').innerText;
+      const shareText = `Hello ${name}, your bill is ready. Final Amount: ${finalVal}`;
+
+      if (navigator.canShare && navigator.canShare({ files: [new File([currentImageBlob], 'bill.png', { type: 'image/png' })] })) {
+        const file = new File([currentImageBlob], `Bill_${name}.png`, { type: 'image/png' });
+        try {
+          await navigator.share({
+            title: 'Bill Summary',
+            text: shareText,
+            files: [file]
+          });
+        } catch (err) {
+          console.log('Share canceled/failed');
+        }
+      } else {
+        downloadBillImage();
+        const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + ' (Image downloaded to device)')}`;
+        window.open(url, '_blank');
+      }
+    }
+
+    function exportDataJSON() {
+      if (peopleData.length === 0) return alert("No data available to backup!");
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(peopleData, null, 2));
+      const downloadAnchor = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `Ledger_Backup_${dateStr}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      closeDrawer();
+    }
+
+    function importDataJSON(event) {
+      const fileReader = new FileReader();
+      fileReader.onload = function(e) {
+        try {
+          const importedData = JSON.parse(e.target.result);
+          if (Array.isArray(importedData)) {
+            peopleData = importedData;
+            savePeopleData();
+            renderRecentList();
+            alert("Data restored successfully!");
+            closeDrawer();
+          } else {
+            alert("Invalid data file selected!");
+          }
+        } catch (err) {
+          alert("Error processing JSON file!");
+        }
+      };
+      if (event.target.files[0]) {
+        fileReader.readAsText(event.target.files[0]);
+      }
+    }
+
+    window.onclick = function(event) {
+      if (!event.target.matches('.more-btn')) {
+        document.querySelectorAll('.dropdown-content').forEach(el => el.classList.remove('show'));
+      }
+    }
+
+    function savePeopleData() {
+      localStorage.setItem('peopleData', JSON.stringify(peopleData));
+    }
+
+    function openDrawer() { 
+      document.getElementById('drawer').classList.add('open'); 
+      document.getElementById('overlay').style.display = 'block'; 
+    }
+    
+    function closeDrawer() { 
+      document.getElementById('drawer').classList.remove('open'); 
+      document.getElementById('overlay').style.display = 'none'; 
+    }
+
+    function toggleTheme() {
+      const body = document.body;
+      const themeBtn = document.getElementById('theme-btn');
+      if (body.classList.contains('light-theme')) {
+        body.classList.remove('light-theme');
+        body.classList.add('dark-theme');
+        themeBtn.innerText = '☀️';
+      } else {
+        body.classList.remove('dark-theme');
+        body.classList.add('light-theme');
+        themeBtn.innerText = '🌙';
+      }
+    }
+  </script>
+</body>
+</html>
